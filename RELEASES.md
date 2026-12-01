@@ -15,6 +15,7 @@
 - Add UnifOrtho sliced Wasserstein sampling via independent orthogonal
   blocks, selectable with `sampling_slices` in `sliced_wasserstein_distance`,
   as described in [97] (PR #853)
+- Add `numItermax` and `warn` arguments to `ot.binary_search_circle` and `ot.wasserstein_circle`, as in `ot.sinkhorn`: the binary search now stops after `numItermax` (default 1000) iterations and warns when it has not converged, bounding the running time for low precision inputs (e.g. float16) or very small `eps`, where the interval midpoint rounds to an endpoint and the bracket can no longer shrink (PR #938, Issue #936)
 
 #### Documentation
 

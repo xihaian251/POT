@@ -63,7 +63,7 @@ def roll_cols(M, shifts):
 
 
 def derivative_cost_on_circle(theta, u_values, v_values, u_cdf, v_cdf, p=2):
-    r"""Computes the left and right derivative of the cost (Equation (6.3) and (6.4) of [1])
+    r"""Computes the left and right derivative of the cost (Equation (6.3) and (6.4) of [44])
 
     Parameters
     ----------
@@ -160,7 +160,7 @@ def derivative_cost_on_circle(theta, u_values, v_values, u_cdf, v_cdf, p=2):
 
 
 def ot_cost_on_circle(theta, u_values, v_values, u_cdf, v_cdf, p):
-    r"""Computes the the cost (Equation (6.2) of [1])
+    r"""Computes the the cost (Equation (6.2) of [44])
 
     Parameters
     ----------
@@ -259,6 +259,8 @@ def binary_search_circle(
     eps=1e-6,
     require_sort=True,
     log=False,
+    numItermax=1000,
+    warn=True,
 ):
     r"""Computes the Wasserstein distance on the circle using the Binary search algorithm proposed in [44].
     Samples need to be in :math:`S^1\cong [0,1[`. If they are on :math:`\mathbb{R}`,
@@ -308,6 +310,13 @@ def binary_search_circle(
         If True, sort the values.
     log: bool, optional
         If True, returns also the optimal theta
+    numItermax : int, optional
+        Max number of iterations of the binary search. When reached without
+        convergence, the cost at the current iterate is returned.
+    warn : bool, optional
+        If True, raises a warning if the algorithm does not converge within
+        `numItermax` iterations. This can happen for low precision inputs
+        (e.g. float16) or very small `eps`, see Issue #936.
 
     Returns
     -------
@@ -385,9 +394,9 @@ def binary_search_circle(
 
     done = nx.zeros((u_values.shape[0], m), type_as=u_values)
 
-    cpt = 0
-    while nx.any(1 - done):
-        cpt += 1
+    for cpt in range(numItermax):
+        if not nx.any(1 - done):
+            break
 
         dCp, dCm = derivative_cost_on_circle(tc, u_values, v_values, u_cdf, v_cdf, p)
         done = ((dCp * dCm) <= 0) * 1
@@ -425,6 +434,16 @@ def binary_search_circle(
             tc[((1 - mask) * (1 - done)) > 0] = (
                 tm[((1 - mask) * (1 - done)) > 0] + tp[((1 - mask) * (1 - done)) > 0]
             ) / 2
+
+    if warn and nx.any(1 - done):
+        warnings.warn(
+            "Binary search did not converge. You might want to "
+            "increase the number of iterations `numItermax` or the "
+            "tolerance `eps`. Note that in low precision (e.g. float16) "
+            "or for very small `eps` the midpoint can round to an "
+            "interval bound and the search can stall (see Issue #936).",
+            stacklevel=2,
+        )
 
     w = ot_cost_on_circle(nx.detach(tc), u_values, v_values, u_cdf, v_cdf, p)
 
@@ -552,6 +571,8 @@ def wasserstein_circle(
     tp=1,
     eps=1e-6,
     require_sort=True,
+    numItermax=1000,
+    warn=True,
 ):
     r"""Computes the Wasserstein distance on the circle using either :ref:`[45] <references-wasserstein-circle>` for p=1 or
     the binary search algorithm proposed in :ref:`[44] <references-wasserstein-circle>` otherwise.
@@ -603,6 +624,11 @@ def wasserstein_circle(
         Stopping condition. For p>1.
     require_sort: bool, optional
         If True, sort the values.
+    numItermax : int, optional
+        Max number of iterations of the binary search. For p>1.
+    warn : bool, optional
+        If True, raises a warning if the algorithm does not converge within
+        `numItermax` iterations. For p>1.
 
     Returns
     -------
@@ -637,6 +663,8 @@ def wasserstein_circle(
         tp=tp,
         eps=eps,
         require_sort=require_sort,
+        numItermax=numItermax,
+        warn=warn,
     )
 
 
